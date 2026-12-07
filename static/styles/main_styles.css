@@ -277,69 +277,6 @@ main {
     border-radius: 15px;
 }
 
-/*Sort songs styles*/
-.sort-songs-container {
-    max-width: 600px;
-    margin: 0 auto;
-    padding: 20px;
-}
-
-.tabs {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 20px;
-}
-
-.tab-bar {
-    position: relative;
-    height: 40px;
-    width: 100%;
-    background-color: #282828;
-    border-radius: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-}
-
-.tab-button {
-    flex: 1;
-    height: 100%;
-    cursor: pointer;
-    padding: 0 20px;
-    background-color: transparent;
-    border: none;
-    outline: none !important;
-    color: #ffffff;
-    transition: background-color 0.3s, color 0.3s;
-    position: relative;
-    z-index: 1;
-}
-
-.tab-button:focus,
-.tab-button:hover {
-    outline: none;
-    border: none;
-    box-shadow: none;
-}
-
-.tab-button.active {
-    background-color: #1db954;
-    z-index: 2;
-}
-
-.tab-button:hover {
-    background-color: #1db954;
-    color: white;
-}
-
-form {
-    background-color: #282828;
-    border-radius: 15px;
-    padding: 20px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-
 .form-group {
     margin-bottom: 20px;
 }
@@ -351,7 +288,6 @@ label {
 }
 
 input[type="text"],
-input[type="number"],
 select {
     width: 100%;
     padding: 10px;
@@ -373,118 +309,8 @@ select {
     width: 100%;
 }
 
-input[type="number"]::placeholder {
-    color: #888;
-    opacity: 1; /* Firefox */
-    font-style: italic;
-}
-
-/* For older browsers */
-input[type="number"]::-webkit-input-placeholder {
-    color: #888;
-    font-style: italic;
-}
-
-input[type="number"]::-moz-placeholder {
-    color: #888;
-    opacity: 1;
-    font-style: italic;
-}
-
-.input-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.info-tooltip {
-    margin-left: 10px;
-    cursor: help;
-    font-size: 18px;
-    position: relative;
-}
-
-#sort-songs-button {
-    display: block;
-    width: 100%;
-    padding: 12px;
-    background-color: #1db954;
-    color: white;
-    border: none;
-    border-radius: 10px;
-    font-size: 16px;
-    cursor: pointer;
-    transition: background-color 0.3s;
-}
-
-#sort-songs-button:hover {
-    background-color: #1ed760;
-}
-
-#results {
-    margin-top: 30px;
-    background-color: #282828;
-    border-radius: 10px;
-    padding: 20px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-
-#results h2 {
-    color: #1db954;
-    margin-top: 0;
-}
-
-#progress-container {
-    width: 100%;
-    background-color: #333;
-    border-radius: 10px;
-    margin-top: 20px;
-    overflow: hidden;
-}
-  
-#progress-bar {
-    width: 0%;
-    height: 30px;
-    background-color: #1db954;
-    transition: width 0.5s ease;
-}
-  
-#progress-text {
-    text-align: center;
-    margin-top: 10px;
-    color: #b3b3b3;
-}
-
 .hidden {
     display: none;
-}
-
-#playlist-info {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    margin-bottom: 20px;
-}
-
-#playlist-cover {
-    width: 100%;
-    max-width: 300px; /* Adjust this value as needed */
-    height: auto;
-    border-radius: 15px;
-    object-fit: cover;
-    margin-bottom: 10px;
-}
-
-#playlist-name-display {
-    color: #ffffff;
-    font-size: 1.5em;
-    margin: 10px 0 5px;
-}
-
-#song-count {
-    font-size: 1.2em;
-    color: #b3b3b3;
 }
 
 /* Media queries for responsive design */
@@ -530,9 +356,6 @@ input[type="number"]::-moz-placeholder {
         grid-gap: 15px;
     }
 
-    .sort-songs-container {
-        padding: 10px;
-    }
 }
 
 @media (max-width: 480px) {
@@ -598,13 +421,6 @@ input[type="number"]::-moz-placeholder {
         font-size: 0.8em;
     }
 
-    .sort-songs-container {
-        padding: 5px;
-    }
-
-    form {
-        padding: 15px;
-    }
 }
 
 @media (max-width: 360px) {

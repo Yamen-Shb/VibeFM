@@ -5,8 +5,6 @@ from flask import Flask, render_template, request, redirect, session, jsonify, R
 import json
 import user_authentication
 import user_stats
-import spotify_utils
-import playlist_manager
 import swipe_discovery
 
 load_dotenv()
@@ -122,63 +120,6 @@ def get_user_playlists():
     
     playlist_data = [{"name": playlist['name'], "uri": playlist['uri']} for playlist in playlists['items']]
     return jsonify(playlist_data)
-
-
-@app.route('/get_playlist_songs', methods=['POST'])
-def get_playlist_songs():
-    access_token = session.get('access_token')
-    if access_token is None:
-        return jsonify({"error": "User not authenticated"}), 401
-
-    sp = spotipy.Spotify(auth=access_token)
-    data = request.json
-    playlistURI = data.get('playlist_uri')
-
-    if not playlistURI:
-        return jsonify({"error": "Missing playlist URI"}), 400
-
-    result = playlist_manager.getPlaylistSongURIs(sp, playlistURI)
-    return jsonify(result)
-
-
-@app.route('/sort-songs')
-def sort_songs():
-    # Call the backend to sort songs
-    return render_template('sort_songs.html')
-
-
-@app.route('/sort_songs_action', methods=['POST'])
-def sort_songs_action():
-    access_token = session.get('access_token')
-    if access_token is None:
-        return jsonify({"error": "User not authenticated"}), 401
-
-    sp = spotipy.Spotify(auth=access_token)
-    data = request.json
-    choice = data.get('choice')  # 'liked' or 'playlist'
-    target_genre = data.get('targetGenre')
-    playlist_name = data.get('playlistName')
-    max_tracks = data.get('maxTracks')
-
-    if not choice or not target_genre or not playlist_name:
-        return jsonify({"error": "Missing parameters"}), 400
-
-    try:
-        result = playlist_manager.sortSongs(sp, choice, target_genre, playlist_name, max_tracks)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-    if 'error' in result:
-        return jsonify(result), 500
-
-    # Retrieve the cover image URL of the created playlist
-    playlist_id = result.get('playlist_id')
-    if playlist_id:
-        playlist = sp.playlist(playlist_id)
-        cover_url = playlist['images'][0]['url'] if playlist['images'] else None
-        result['coverUrl'] = cover_url
-
-    return jsonify(result)
 
 
 @app.route('/discover')
