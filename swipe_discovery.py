@@ -1,12 +1,9 @@
-import os
+import logging
 import random
 import requests
-from dotenv import load_dotenv
 
-load_dotenv()
-
-LASTFM_API_KEY = os.environ.get("LAST_FM_API_KEY")
-LASTFM_BASE_URL = "http://ws.audioscrobbler.com/2.0/"
+logger = logging.getLogger(__name__)
+DEEZER_BASE_URL = "https://api.deezer.com"
 DEEZER_SEARCH_URL = "https://api.deezer.com/search"
 
 
@@ -55,133 +52,93 @@ def _get_top_track_seeds(sp, count=5):
     return seeds
 
 
-def get_similar_tracks_lastfm(seed_tracks, tracks_per_seed=20):
+def get_deezer_radio_tracks(seed_tracks, tracks_per_seed=20):
     """
-    Fetch similar tracks from Last.fm for multiple seed tracks.
-    Returns deduplicated list of dicts with track name, artist name.
+    Fetch artist-radio recommendations from Deezer for each seed artist.
+    Returns tracks with album art and previews included in the radio response.
     """
-    all_similar = []
+    results = []
     seen = set()
-
-    for seed in seed_tracks:
-        params = {
-            "method": "track.getsimilar",
-            "artist": seed['artist'],
-            "track": seed['name'],
-            "api_key": LASTFM_API_KEY,
-            "format": "json",
-            "limit": tracks_per_seed
-        }
-
-        try:
-            response = requests.get(LASTFM_BASE_URL, params=params, timeout=10)
-            data = response.json()
-
-            if 'similartracks' in data and 'track' in data['similartracks']:
-                for track in data['similartracks']['track']:
-                    key = (track['name'].lower(), track['artist']['name'].lower())
-                    if key not in seen:
-                        seen.add(key)
-                        all_similar.append({
-                            'name': track['name'],
-                            'artist': track['artist']['name'],
-                            'lastfm_url': track.get('url', ''),
-                            'playcount': int(track.get('playcount', 0)),
-                            'match': float(track.get('match', 0)),
-                        })
-        except (requests.RequestException, KeyError, ValueError):
-            continue
-
-    return all_similar
-
-
-def get_similar_tracks_for_seed(seed, tracks_per_seed=20):
-    """
-    Fetch similar tracks from Last.fm for a single seed track.
-    Returns a list of track dicts.
-    """
-    params = {
-        "method": "track.getsimilar",
-        "artist": seed['artist'],
-        "track": seed['name'],
-        "api_key": LASTFM_API_KEY,
-        "format": "json",
-        "limit": tracks_per_seed
+    seed_keys = {
+        (seed['name'].strip().casefold(), seed['artist'].strip().casefold())
+        for seed in seed_tracks
     }
 
-    results = []
-    try:
-        response = requests.get(LASTFM_BASE_URL, params=params, timeout=10)
-        data = response.json()
+    for seed in seed_tracks:
+        try:
+            artist_response = requests.get(
+                f"{DEEZER_BASE_URL}/search/artist",
+                params={"q": seed['artist'], "limit": 5},
+                timeout=10,
+            )
+            artist_response.raise_for_status()
+            artist_data = artist_response.json()
+            if artist_data.get("error"):
+                logger.warning(
+                    "Deezer artist search failed: %s",
+                    artist_data["error"].get("message", "unknown error"),
+                )
+                continue
 
-        if 'similartracks' in data and 'track' in data['similartracks']:
-            for track in data['similartracks']['track']:
+            artists = artist_data.get("data") or []
+            seed_artist = seed['artist'].strip().casefold()
+            artist = next(
+                (item for item in artists if item.get("name", "").strip().casefold() == seed_artist),
+                None,
+            )
+            if not artist:
+                logger.info("Deezer could not match seed artist %r.", seed['artist'])
+                continue
+
+            radio_response = requests.get(
+                f"{DEEZER_BASE_URL}/artist/{artist['id']}/radio",
+                params={"limit": tracks_per_seed},
+                timeout=10,
+            )
+            radio_response.raise_for_status()
+            radio_data = radio_response.json()
+            if radio_data.get("error"):
+                logger.warning(
+                    "Deezer artist radio failed: %s",
+                    radio_data["error"].get("message", "unknown error"),
+                )
+                continue
+
+            for track in radio_data.get("data") or []:
+                track_artist = (track.get("artist") or {}).get("name", "")
+                name = track.get("title")
+                if not name or not track_artist:
+                    continue
+                key = (name.strip().casefold(), track_artist.strip().casefold())
+                if key in seen or key in seed_keys:
+                    continue
+                seen.add(key)
+
+                album = track.get("album") or {}
                 results.append({
-                    'name': track['name'],
-                    'artist': track['artist']['name'],
-                    'lastfm_url': track.get('url', ''),
-                    'playcount': int(track.get('playcount', 0)),
-                    'match': float(track.get('match', 0)),
+                    'name': name,
+                    'artist': track_artist,
+                    'album': album.get('title', ''),
+                    'album_art': album.get('cover_big') or album.get('cover_medium'),
+                    'preview_url': track.get('preview') or None,
                 })
-    except (requests.RequestException, KeyError, ValueError):
-        pass
+        except requests.RequestException as exc:
+            logger.warning("Deezer recommendation request failed (%s).", type(exc).__name__)
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.warning("Deezer returned an unexpected response (%s).", type(exc).__name__)
 
     return results
-
-
-def enrich_with_album_art(tracks, batch_size=5):
-    """
-    Fetch album art for tracks using Last.fm track.getInfo.
-    The getSimilar endpoint returns generic placeholder images,
-    so we need getInfo for real album artwork.
-    Processes in batches to avoid being too slow.
-    """
-    for track in tracks:
-        params = {
-            "method": "track.getInfo",
-            "artist": track['artist'],
-            "track": track['name'],
-            "api_key": LASTFM_API_KEY,
-            "format": "json",
-        }
-
-        try:
-            response = requests.get(LASTFM_BASE_URL, params=params, timeout=5)
-            data = response.json()
-
-            if 'track' in data:
-                info = data['track']
-                # Get album art if available
-                album_art = None
-                album_name = None
-                if 'album' in info and 'image' in info['album']:
-                    images = info['album']['image']
-                    # Prefer extralarge or large
-                    for img in reversed(images):
-                        if img['#text']:
-                            album_art = img['#text']
-                            break
-                    album_name = info['album'].get('title', '')
-
-                track['album_art'] = album_art
-                track['album'] = album_name or ''
-            else:
-                track['album_art'] = None
-                track['album'] = ''
-        except (requests.RequestException, KeyError, ValueError):
-            track['album_art'] = None
-            track['album'] = ''
-
-    return tracks
 
 
 def enrich_with_deezer(tracks):
     """
     Enrich tracks with album art and 30-second preview URLs from Deezer.
-    Much faster than Last.fm track.getInfo since Deezer search returns
-    album art + preview in a single call per track. No API key needed.
+    No API key is needed.
     """
     for track in tracks:
+        if track.get('album_art') and track.get('preview_url'):
+            continue
+
         try:
             query = f"{track['name']} {track['artist']}"
             response = requests.get(
@@ -213,7 +170,7 @@ def enrich_with_deezer(tracks):
 
 def resolve_track_to_spotify(sp, track_name, artist_name):
     """
-    Resolve a single Last.fm track to a Spotify URI.
+    Resolve a recommended track to a Spotify URI.
     Called only when the user swipes right (likes a track).
     
     Returns:
@@ -240,7 +197,7 @@ def resolve_track_to_spotify(sp, track_name, artist_name):
 def generate_swipe_queue(sp, seed_tracks=None, seed_uris=None, total_tracks=50):
     """
     Generate a shuffled queue of tracks for the swipe feature.
-    Returns Last.fm track data (no Spotify resolution needed upfront).
+    Returns recommended track data (no Spotify resolution needed upfront).
     
     Returns:
         Tuple of (queue list, seeds used list)
@@ -270,8 +227,7 @@ def generate_swipe_queue(sp, seed_tracks=None, seed_uris=None, total_tracks=50):
 
     tracks_per_seed = (total_tracks // len(seed_tracks)) + 3
 
-    # Fetch similar from Last.fm
-    similar_tracks = get_similar_tracks_lastfm(seed_tracks, tracks_per_seed)
+    similar_tracks = get_deezer_radio_tracks(seed_tracks, tracks_per_seed)
 
     if not similar_tracks:
         return [], seed_tracks
@@ -293,7 +249,6 @@ def generate_swipe_queue(sp, seed_tracks=None, seed_uris=None, total_tracks=50):
             'album': track.get('album', ''),
             'album_art': track.get('album_art'),
             'preview_url': track.get('preview_url'),
-            'lastfm_url': track.get('lastfm_url', ''),
         })
 
     return queue, seed_tracks
@@ -330,16 +285,8 @@ def generate_swipe_queue_streaming(sp, seed_tracks=None, seed_uris=None, total_t
 
     tracks_per_seed = (total_tracks // len(seed_tracks)) + 3
 
-    # Phase 1: Gather all similar tracks from Last.fm (fast, no enrichment yet)
-    all_similar = []
-    seen = set()
-    for seed in seed_tracks:
-        similar = get_similar_tracks_for_seed(seed, tracks_per_seed)
-        for track in similar:
-            key = (track['name'].lower(), track['artist'].lower())
-            if key not in seen:
-                seen.add(key)
-                all_similar.append(track)
+    # Phase 1: Gather Deezer radio recommendations before enrichment.
+    all_similar = get_deezer_radio_tracks(seed_tracks, tracks_per_seed)
 
     # Shuffle all tracks together for variety
     random.shuffle(all_similar)
@@ -371,7 +318,6 @@ def generate_swipe_queue_streaming(sp, seed_tracks=None, seed_uris=None, total_t
             'album': track.get('album', ''),
             'album_art': track.get('album_art'),
             'preview_url': track.get('preview_url'),
-            'lastfm_url': track.get('lastfm_url', ''),
         })
         queue_id += 1
 
@@ -398,7 +344,6 @@ def generate_swipe_queue_streaming(sp, seed_tracks=None, seed_uris=None, total_t
                 'album': track.get('album', ''),
                 'album_art': track.get('album_art'),
                 'preview_url': track.get('preview_url'),
-                'lastfm_url': track.get('lastfm_url', ''),
             })
             queue_id += 1
 

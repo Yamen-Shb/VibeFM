@@ -15,6 +15,7 @@ VibeFM lets Spotify users:
 
 - **View Top Tracks** — See your 50 most-listened-to tracks across three time windows (4 weeks, 6 months, 1 year).
 - **View Top Artists** — Discover your 50 most-listened-to artists across the same time ranges.
+- **Discover Music** — Swipe through recommendations based on selected or randomly chosen Spotify tracks.
 - **Sort Songs by Genre** — Scan your Liked Songs or any saved playlist, filter tracks by a target genre, and automatically create a new Spotify playlist containing only the matching songs.
 
 ## 🛠 Tech Stack
@@ -93,6 +94,7 @@ The Sort Songs feature works as follows:
 
 ### Current Limitations
 
+- **Artist-based recommendations.** Discovery uses Deezer artist radio, so recommendations are based on each seed artist rather than individual tracks.
 - **Genre data is artist-level, not track-level.** Spotify does not assign genres directly to individual tracks. VibeFM infers a track's genre from its artist(s), which can be imprecise for artists who span multiple genres.
 - **No background token refresh flow.** Tokens are refreshed via re-authentication to keep the implementation simple and explicit for a portfolio context.
 - **Rate limiting.** The genre-sorting feature makes one API call per unique artist. For large libraries, this can approach Spotify's rate limits. The in-memory artist cache mitigates this, but a persistent cache (e.g., Redis) would be more robust.

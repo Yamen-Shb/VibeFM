@@ -270,7 +270,7 @@ def generate_queue_stream():
 
 @app.route('/api/discover/swipe_right', methods=['POST'])
 def swipe_right():
-    """Resolve a Last.fm track to Spotify and add to liked songs or a playlist."""
+    """Resolve a recommended track to Spotify and add to liked songs or a playlist."""
     access_token = session.get('access_token')
     if access_token is None:
         return jsonify({"error": "User not authenticated"}), 401
@@ -284,7 +284,7 @@ def swipe_right():
     if not track_name or not artist_name:
         return jsonify({"error": "Missing track name or artist"}), 400
 
-    # Resolve the Last.fm track to Spotify
+    # Resolve the recommended track to Spotify
     resolved = swipe_discovery.resolve_track_to_spotify(sp, track_name, artist_name)
 
     if not resolved:
