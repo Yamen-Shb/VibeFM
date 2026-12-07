@@ -61,20 +61,20 @@ VibeFM uses the **OAuth 2.0 Authorization Code Flow**:
 1. The user clicks "Log in with Spotify" and is redirected to Spotify's authorization page.
 2. After granting permissions, Spotify redirects back with an authorization code.
 3. The server exchanges the code for an access token and refresh token.
-4. Tokens are stored in the Flask session for subsequent API calls.
+4. Tokens are stored in a per-session server-side Spotipy cache. The signed Flask session contains only the cache identifier and non-secret session data.
 
-Session-specific cache files (stored in `/tmp`) ensure that concurrent users don't share token state — an important consideration for serverless environments like Vercel.
+Session-specific cache files (stored in `/tmp`) ensure that concurrent users don't share token state. Spotipy's OAuth manager refreshes expired access tokens using the cached refresh token.
 
 ### Scopes Requested
 
 | Scope | Purpose |
 |---|---|
 | `user-top-read` | Retrieve top tracks and artists |
-| `user-library-read` | Access liked/saved songs |
+| `user-library-read` | Use saved songs as Discovery seeds |
+| `user-library-modify` | Add discovered tracks to saved songs |
 | `playlist-read-private` | List user's private playlists |
 | `playlist-modify-public` / `playlist-modify-private` | Add discovered tracks to a playlist |
-| `user-read-playback-state` / `user-read-currently-playing` | Reserved for future playback features |
-| `user-read-recently-played` | Reserved for future listening history features |
+| `user-read-recently-played` | Show recent plays in Listening Trends |
 
 ## ⚠️ Known API Deprecations & Limitations
 
@@ -86,8 +86,7 @@ Session-specific cache files (stored in `/tmp`) ensure that concurrent users don
 
 - **Artist-based recommendations.** Discovery uses Deezer artist radio, so recommendations are based on each seed artist rather than individual tracks.
 - **Recent listening is limited to Spotify's currently available recent-play history.** Trend charts are computed on demand and are not a persistent listening timeline.
-- **No background token refresh flow.** Tokens are refreshed via re-authentication to keep the implementation simple and explicit for a portfolio context.
-- **Serverless session storage.** Flask sessions are stored client-side in signed cookies. In a production environment, a server-side session store (e.g., Redis, database) would be more secure and scalable.
+- **Ephemeral token cache.** The server-side Spotipy cache lives in `/tmp`; a cold serverless instance may require the user to authenticate again.
 - **No pagination beyond 50 for top tracks/artists.** The Spotify API caps `current_user_top_tracks` and `current_user_top_artists` at 50 items, which is the current hard limit.
 
 ## 🎨 Design Decisions
@@ -132,6 +131,8 @@ python mainVibeFM.py
 ```
 
 Navigate to `http://localhost:5000` and log in with your Spotify account.
+
+For Vercel, configure `CLIENT_ID`, `CLIENT_SECRET`, `REDIRECT_URI`, and a strong, unique `SECRET_KEY` in the project's environment settings. The application refuses to start without `SECRET_KEY`; do not put that secret in `vercel.json` or commit it to source control.
 
 ## 📄 License
 

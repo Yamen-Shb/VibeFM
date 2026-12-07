@@ -12,7 +12,7 @@ def getTopTracks(sp, timeRange):
     tracksInfo = [
         {
             'name': track['name'],
-            'image': track['album']['images'][0]['url'],
+            'image': track['album']['images'][0]['url'] if track['album']['images'] else None,
             'artists': ', '.join(artist['name'] for artist in track['artists'])
         }
         for track in topTracks
@@ -31,7 +31,7 @@ def getTopArtists(sp, timeRange):
     topArtistsInfo = [
         {
             'name': artist['name'],
-            'image': artist['images'][0]['url']
+            'image': artist['images'][0]['url'] if artist['images'] else None
         }
         for artist in topArtists
     ]

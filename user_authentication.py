@@ -1,7 +1,7 @@
 import os
 from flask import session
 from dotenv import load_dotenv
-from spotipy.oauth2 import SpotifyOAuth
+from spotipy.oauth2 import CacheFileHandler, SpotifyOAuth
 
 # Load environment variables from .env file
 load_dotenv()
@@ -12,7 +12,7 @@ client_secret = os.environ.get("CLIENT_SECRET")
 redirect_uri = os.environ.get("REDIRECT_URI")
 
 # Define the Spotify OAuth scope
-scope = 'user-library-read user-library-modify playlist-modify-private user-read-recently-played user-top-read user-read-playback-state user-read-currently-playing playlist-modify-public playlist-modify-private playlist-read-private'
+scope = 'user-library-read user-library-modify user-read-recently-played user-top-read playlist-modify-public playlist-modify-private playlist-read-private'
 
 # Set a custom cache path
 cache_path = "/tmp/.cache"  # Use /tmp for Vercel's ephemeral filesystem
@@ -29,7 +29,7 @@ def create_spotify_oauth():
         redirect_uri=redirect_uri,
         scope=scope,
         show_dialog=True,
-        cache_path=session_cache_path(),
+        cache_handler=CacheFileHandler(cache_path=session_cache_path()),
         requests_timeout=30
     )
 
@@ -43,7 +43,17 @@ def get_tokens(code):
     token_info = sp_oauth.get_access_token(code)
     return token_info
 
+
+def has_cached_token():
+    if not session.get('uuid'):
+        return False
+    oauth = create_spotify_oauth()
+    return oauth.cache_handler.get_cached_token() is not None
+
+
 # Function to clear the cache
 def clear_cache():
-    if os.path.exists(session_cache_path()):
-        os.remove(session_cache_path())
+    if session.get('uuid'):
+        path = session_cache_path()
+        if os.path.exists(path):
+            os.remove(path)

@@ -1,8 +1,10 @@
+import hmac
+import json
 import os
+import secrets
 from dotenv import load_dotenv
 import spotipy
 from flask import Flask, render_template, request, redirect, session, jsonify, Response
-import json
 import user_authentication
 import user_stats
 import swipe_discovery
@@ -10,7 +12,50 @@ import swipe_discovery
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY')
+secret_key = os.environ.get('SECRET_KEY')
+if not secret_key or len(secret_key) < 32:
+    raise RuntimeError("SECRET_KEY must be configured with at least 32 characters.")
+
+app.secret_key = secret_key
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    SESSION_COOKIE_SECURE=(
+        os.environ.get('FLASK_ENV') == 'production'
+        or os.environ.get('VERCEL') == '1'
+    ),
+)
+
+
+def is_authenticated():
+    return bool(session.get('uuid') and user_authentication.has_cached_token())
+
+
+def get_spotify_client():
+    return spotipy.Spotify(auth_manager=user_authentication.create_spotify_oauth())
+
+
+@app.context_processor
+def provide_csrf_token():
+    if 'csrf_token' not in session:
+        session['csrf_token'] = secrets.token_urlsafe(32)
+    return {'csrf_token': session['csrf_token']}
+
+
+@app.before_request
+def validate_request_security():
+    session.pop('access_token', None)
+    session.pop('refresh_token', None)
+
+    protected_endpoints = {'generate_queue', 'generate_queue_stream', 'swipe_right'}
+    if request.method == 'POST' and request.endpoint in protected_endpoints:
+        expected = session.get('csrf_token', '')
+        submitted = request.headers.get('X-CSRF-Token', '')
+        if not expected or not hmac.compare_digest(
+            expected.encode('utf-8'),
+            submitted.encode('utf-8')
+        ):
+            return jsonify({"error": "Invalid or missing CSRF token"}), 400
 
 @app.route('/')
 def home():
@@ -18,6 +63,8 @@ def home():
 
 @app.route('/login')
 def login():
+    user_authentication.clear_cache()
+    session.clear()
     session['uuid'] = os.urandom(24).hex()
 
     # Redirect the user to the Spotify authentication URL
@@ -26,24 +73,21 @@ def login():
 
 @app.route('/logout')
 def logout():
-    session.clear()
     user_authentication.clear_cache()
+    session.clear()
     return redirect('/')
 
 @app.route('/callback')
 def callback():
     # Handle the redirect from Spotify after authentication
     code = request.args.get('code')
-    token_info = user_authentication.get_tokens(code)
-    access_token = token_info['access_token']
-    refresh_token = token_info.get('refresh_token')
+    if not code:
+        return redirect('/')
+    user_authentication.get_tokens(code)
+    session.pop('access_token', None)
+    session.pop('refresh_token', None)
 
-    # Store the tokens in the user's session
-    session['access_token'] = access_token
-    session['refresh_token'] = refresh_token
-
-    # Initialize the Spotify client with the user's access token
-    sp = spotipy.Spotify(auth=access_token)
+    sp = get_spotify_client()
 
     # Retrieve the user's information from Spotify
     user_info = sp.current_user()
@@ -61,12 +105,8 @@ def callback():
 @app.route('/app')
 def app_route():
     # Check if the user is authenticated
-    access_token = session.get('access_token')
-    if access_token is None:
+    if not is_authenticated():
         return redirect('/login')
-
-    # Initialize the Spotify client with the user's access token
-    sp = spotipy.Spotify(auth=access_token)
 
     # Retrieve the username from the session
     name = session.get('name')
@@ -81,11 +121,12 @@ def top_tracks():
 
 @app.route('/top-tracks/<time_range>')
 def get_top_tracks(time_range):
-    access_token = session.get('access_token')
-    if access_token is None:
-        return redirect('/login')
+    if not is_authenticated():
+        return jsonify({"error": "User not authenticated"}), 401
+    if time_range not in {'short_term', 'medium_term', 'long_term'}:
+        return jsonify({"error": "Invalid time range"}), 400
 
-    sp = spotipy.Spotify(auth=access_token)
+    sp = get_spotify_client()
     tracks = user_stats.getTopTracks(sp, time_range)
     
     return jsonify(tracks)
@@ -99,11 +140,12 @@ def top_artists():
 
 @app.route('/top-artists/<time_range>')
 def get_top_artists(time_range):
-    access_token = session.get('access_token')
-    if access_token is None:
-        return redirect('/login')
+    if not is_authenticated():
+        return jsonify({"error": "User not authenticated"}), 401
+    if time_range not in {'short_term', 'medium_term', 'long_term'}:
+        return jsonify({"error": "Invalid time range"}), 400
 
-    sp = spotipy.Spotify(auth=access_token)
+    sp = get_spotify_client()
     artists = user_stats.getTopArtists(sp, time_range)
 
     return jsonify(artists)
@@ -111,18 +153,17 @@ def get_top_artists(time_range):
 
 @app.route('/listening-trends')
 def listening_trends():
-    if session.get('access_token') is None:
+    if not is_authenticated():
         return redirect('/login')
     return render_template('listening_trends.html')
 
 
 @app.route('/api/listening-trends')
 def get_listening_trends():
-    access_token = session.get('access_token')
-    if access_token is None:
+    if not is_authenticated():
         return jsonify({"error": "User not authenticated"}), 401
 
-    sp = spotipy.Spotify(auth=access_token)
+    sp = get_spotify_client()
     try:
         trends = user_stats.getListeningTrends(sp)
     except Exception:
@@ -134,21 +175,26 @@ def get_listening_trends():
 
 @app.route('/get_user_playlists')
 def get_user_playlists():
-    access_token = session.get('access_token')
-    if access_token is None:
+    if not is_authenticated():
         return jsonify({"error": "User not authenticated"}), 401
 
-    sp = spotipy.Spotify(auth=access_token)
-    playlists = sp.current_user_playlists()
-    
-    playlist_data = [{"name": playlist['name'], "uri": playlist['uri']} for playlist in playlists['items']]
+    sp = get_spotify_client()
+    playlist_data = []
+    playlists = sp.current_user_playlists(limit=50)
+    while playlists:
+        playlist_data.extend(
+            {"name": playlist['name'], "uri": playlist['uri']}
+            for playlist in playlists['items']
+        )
+        if not playlists.get('next'):
+            break
+        playlists = sp.next(playlists)
     return jsonify(playlist_data)
 
 
 @app.route('/discover')
 def discover():
-    access_token = session.get('access_token')
-    if access_token is None:
+    if not is_authenticated():
         return redirect('/login')
     return render_template('discover.html')
 
@@ -156,15 +202,14 @@ def discover():
 @app.route('/api/discover/search_tracks', methods=['GET'])
 def search_tracks():
     """Search Spotify tracks for seed selection."""
-    access_token = session.get('access_token')
-    if access_token is None:
+    if not is_authenticated():
         return jsonify({"error": "User not authenticated"}), 401
 
     query = request.args.get('q', '').strip()
     if not query:
         return jsonify([])
 
-    sp = spotipy.Spotify(auth=access_token)
+    sp = get_spotify_client()
     results = sp.search(q=query, type='track', limit=5)
 
     tracks = []
@@ -183,11 +228,10 @@ def search_tracks():
 @app.route('/api/discover/generate', methods=['POST'])
 def generate_queue():
     """Generate a swipe queue from seed tracks (non-streaming fallback)."""
-    access_token = session.get('access_token')
-    if access_token is None:
+    if not is_authenticated():
         return jsonify({"error": "User not authenticated"}), 401
 
-    sp = spotipy.Spotify(auth=access_token)
+    sp = get_spotify_client()
     data = request.json or {}
     seed_uris = data.get('seed_uris', [])
 
@@ -209,11 +253,10 @@ def generate_queue():
 @app.route('/api/discover/generate_stream', methods=['POST'])
 def generate_queue_stream():
     """Generate a swipe queue with Server-Sent Events for progressive loading."""
-    access_token = session.get('access_token')
-    if access_token is None:
+    if not is_authenticated():
         return jsonify({"error": "User not authenticated"}), 401
 
-    sp = spotipy.Spotify(auth=access_token)
+    sp = get_spotify_client()
     data = request.json or {}
     seed_uris = data.get('seed_uris', [])
 
@@ -235,12 +278,13 @@ def generate_queue_stream():
 @app.route('/api/discover/swipe_right', methods=['POST'])
 def swipe_right():
     """Resolve a recommended track to Spotify and add to liked songs or a playlist."""
-    access_token = session.get('access_token')
-    if access_token is None:
+    if not is_authenticated():
         return jsonify({"error": "User not authenticated"}), 401
 
-    sp = spotipy.Spotify(auth=access_token)
-    data = request.json
+    sp = get_spotify_client()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request body"}), 400
     track_name = data.get('name')
     artist_name = data.get('artist')
     target = data.get('target', 'liked')  # 'liked' or a playlist ID

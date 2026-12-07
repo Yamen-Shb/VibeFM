@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const doneScreen = document.getElementById('done-screen');
 
     const seedSearch = document.getElementById('seed-search');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     const searchResults = document.getElementById('search-results');
     const seedsList = document.getElementById('seeds-list');
     const seedCountEl = document.getElementById('seed-count');
@@ -187,7 +188,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         fetch('/api/discover/generate_stream', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
             body: JSON.stringify({ seed_uris: seedUris })
         }).then(response => {
             if (!response.ok) throw new Error('Failed to start generation');
@@ -206,6 +210,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (swipeQueue.length === 0) {
                             alert('No similar tracks found. Try different seeds.');
                             showScreen(seedSetup);
+                            return;
                         }
                         // If user was waiting at end of partial queue, check now
                         if (!isAnimating && currentIndex >= swipeQueue.length) {
@@ -388,30 +393,50 @@ document.addEventListener('DOMContentLoaded', function () {
     function swipeRight() {
         if (isAnimating || currentIndex >= swipeQueue.length) return;
         var track = swipeQueue[currentIndex];
-
-        stopPreview();
-        animateCard('right');
-
-        // Liking resets the back button
-        prev_track = null;
-        updateBackButton();
+        isAnimating = true;
 
         var target = swipeTarget === 'liked' ? 'liked' : swipeTarget.split(':').pop();
         fetch('/api/discover/swipe_right', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
             body: JSON.stringify({ name: track.name, artist: track.artist, target: target })
         })
-        .then(r => r.json())
-        .then(data => {
-            if (data.not_found) {
-                showToast('Not found on Spotify');
+        .then(async response => {
+            let data = {};
+            try {
+                data = await response.json();
+            } catch {
+                data = {};
+            }
+            if (!response.ok || !data.success) {
+                const error = new Error(data.error || 'Could not save this track.');
+                error.notFound = Boolean(data.not_found);
+                throw error;
             }
         })
-        .catch(() => {});
-
-        likedCount++;
-        currentIndex++;
+        .then(() => {
+            stopPreview();
+            prev_track = null;
+            updateBackButton();
+            likedCount++;
+            currentIndex++;
+            updateStats();
+            animateCard('right');
+        })
+        .catch(error => {
+            isAnimating = false;
+            swipeCard.classList.remove('animating');
+            swipeCard.style.transform = '';
+            swipeCard.style.opacity = '1';
+            overlayLeft.style.opacity = 0;
+            overlayRight.style.opacity = 0;
+            showToast(error.notFound
+                ? 'Not found on Spotify'
+                : 'Could not save track. Please try again.');
+        });
     }
 
     function swipeLeft() {

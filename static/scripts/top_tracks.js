@@ -9,9 +9,17 @@ document.addEventListener('DOMContentLoaded', function() {
             this.classList.add('active');
 
             fetch(`/top-tracks/${timeRange}`)
-                .then(response => response.json())
+                .then(response => {
+                    if (!response.ok) throw new Error('Could not load top tracks');
+                    return response.json();
+                })
                 .then(data => {
+                    if (!Array.isArray(data)) throw new Error('Unexpected top tracks response');
                     tracksList.innerHTML = '';
+                    if (data.length === 0) {
+                        tracksList.textContent = 'No top tracks found for this time range.';
+                        return;
+                    }
                     data.forEach((track, index) => {
                         const trackElement = document.createElement('div');
                         trackElement.className = 'track-item';
@@ -23,12 +31,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         trackIndex.className = 'track-index';
                         trackIndex.textContent = index + 1;
 
-                        const trackImage = document.createElement('img');
-                        trackImage.className = 'track-image';
-                        trackImage.src = track.image;
-
                         imageContainer.appendChild(trackIndex);
-                        imageContainer.appendChild(trackImage);
+                        if (track.image) {
+                            const trackImage = document.createElement('img');
+                            trackImage.className = 'track-image';
+                            trackImage.src = track.image;
+                            imageContainer.appendChild(trackImage);
+                        }
 
                         const trackInfo = document.createElement('div');
                         trackInfo.textContent = `${track.name} by ${track.artists}`;
@@ -38,6 +47,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
                         tracksList.appendChild(trackElement);
                     });
+                })
+                .catch(() => {
+                    tracksList.textContent = 'Could not load top tracks. Please log in again and retry.';
                 });
         });
     });

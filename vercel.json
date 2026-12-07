@@ -22,7 +22,6 @@
   ],
   "env": {
     "FLASK_ENV": "production",
-    "FLASK_APP": "mainVibeFM.py",
-    "SECRET_KEY": "your-secret-key" 
+    "FLASK_APP": "mainVibeFM.py"
   }
 }
