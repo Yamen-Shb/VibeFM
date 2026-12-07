@@ -15,6 +15,7 @@ VibeFM lets Spotify users:
 
 - **View Top Tracks** — See your 50 most-listened-to tracks across three time windows (4 weeks, 6 months, 1 year).
 - **View Top Artists** — Discover your 50 most-listened-to artists across the same time ranges.
+- **Listening Trends** — Compare track and artist rankings across time ranges, see ranking overlap, and chart recent plays.
 - **Discover Music** — Swipe through recommendations based on selected or randomly chosen Spotify tracks.
 
 ## 🛠 Tech Stack
@@ -41,10 +42,11 @@ VibeFM/
 │   ├── dashboard.html       # Main dashboard
 │   ├── top_tracks.html      # Top tracks view
 │   ├── top_artists.html     # Top artists view
+│   ├── listening_trends.html # Ranking and recent-listening charts
 │   └── discover.html        # Swipe-based music discovery
 ├── static/
-│   ├── styles/              # Page styles, including discover_styles.css
-│   └── scripts/             # Client-side JS for discovery and listening stats
+│   ├── styles/              # Page styles, including discover and trends styles
+│   └── scripts/             # Client-side JS for discovery, trends, and listening stats
 ├── requirements.txt
 ├── vercel.json              # Vercel deployment configuration
 └── .env                     # Environment variables (not committed)
@@ -83,6 +85,7 @@ Session-specific cache files (stored in `/tmp`) ensure that concurrent users don
 ### Current Limitations
 
 - **Artist-based recommendations.** Discovery uses Deezer artist radio, so recommendations are based on each seed artist rather than individual tracks.
+- **Recent listening is limited to Spotify's currently available recent-play history.** Trend charts are computed on demand and are not a persistent listening timeline.
 - **No background token refresh flow.** Tokens are refreshed via re-authentication to keep the implementation simple and explicit for a portfolio context.
 - **Serverless session storage.** Flask sessions are stored client-side in signed cookies. In a production environment, a server-side session store (e.g., Redis, database) would be more secure and scalable.
 - **No pagination beyond 50 for top tracks/artists.** The Spotify API caps `current_user_top_tracks` and `current_user_top_artists` at 50 items, which is the current hard limit.

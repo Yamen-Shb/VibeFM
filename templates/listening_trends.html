@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Listening Trends - VibeFM</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles/main_styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles/trends_styles.css') }}">
+</head>
+<body>
+    <header>
+        <a class="back-button" href="/app">Back to Dashboard</a>
+        <a class="logout-button" href="/logout">Logout</a>
+    </header>
+    <main>
+        <section class="trends-hero">
+            <div>
+                <p class="trends-eyebrow">YOUR LISTENING, AT A GLANCE</p>
+                <h1>Listening Trends</h1>
+                <p class="trends-description">
+                    Explore how your favorites shift over time and what you have been playing lately.
+                    Charts refresh from Spotify when you visit; VibeFM does not store listening history.
+                </p>
+            </div>
+            <span class="snapshot-badge"><span aria-hidden="true"></span>Live snapshot</span>
+        </section>
+
+        <p id="trends-loading" class="trends-message" role="status">Loading your listening data...</p>
+        <p id="trends-error" class="trends-message trends-error hidden" role="alert"></p>
+
+        <div id="trends-content" class="trends-grid hidden">
+            <section class="trend-panel">
+                <div class="trend-panel-heading">
+                    <span class="trend-kicker">ARTISTS</span>
+                    <h2>Rank movement</h2>
+                    <p>Higher-ranked artists have longer bars. Numbers show their exact Spotify rank.</p>
+                </div>
+                <div class="range-legend" aria-label="Time range legend">
+                    <span data-range="short_term">4 weeks</span>
+                    <span data-range="medium_term">6 months</span>
+                    <span data-range="long_term">1 year</span>
+                </div>
+                <div id="artist-rank-chart" class="rank-chart" role="list"></div>
+            </section>
+
+            <section class="trend-panel">
+                <div class="trend-panel-heading">
+                    <span class="trend-kicker">TRACKS</span>
+                    <h2>What's staying in rotation?</h2>
+                    <p>Compare track positions. A dash means the track is outside that range's top 50.</p>
+                </div>
+                <div class="range-legend" aria-label="Time range legend">
+                    <span data-range="short_term">4 weeks</span>
+                    <span data-range="medium_term">6 months</span>
+                    <span data-range="long_term">1 year</span>
+                </div>
+                <div id="track-rank-chart" class="rank-chart" role="list"></div>
+            </section>
+
+            <section class="trend-panel">
+                <div class="trend-panel-heading">
+                    <span class="trend-kicker">CONSISTENCY</span>
+                    <h2>Your top-track overlap</h2>
+                    <p>Distinct tracks appearing in one, two, or all three top-50 lists.</p>
+                </div>
+                <div id="track-overlap-chart" class="count-chart" role="list"></div>
+            </section>
+
+            <section class="trend-panel">
+                <div class="trend-panel-heading">
+                    <span class="trend-kicker">RECENT ACTIVITY</span>
+                    <h2>Plays by day</h2>
+                    <p id="recent-play-caption">Based on the recent plays Spotify returns for your account.</p>
+                </div>
+                <div id="recent-play-chart" class="count-chart" role="list"></div>
+            </section>
+        </div>
+    </main>
+    <script src="{{ url_for('static', filename='scripts/listening_trends.js') }}"></script>
+</body>
+</html>

@@ -109,6 +109,29 @@ def get_top_artists(time_range):
     return jsonify(artists)
 
 
+@app.route('/listening-trends')
+def listening_trends():
+    if session.get('access_token') is None:
+        return redirect('/login')
+    return render_template('listening_trends.html')
+
+
+@app.route('/api/listening-trends')
+def get_listening_trends():
+    access_token = session.get('access_token')
+    if access_token is None:
+        return jsonify({"error": "User not authenticated"}), 401
+
+    sp = spotipy.Spotify(auth=access_token)
+    try:
+        trends = user_stats.getListeningTrends(sp)
+    except Exception:
+        app.logger.exception("Failed to load listening trends from Spotify")
+        return jsonify({"error": "Could not load listening trends from Spotify."}), 502
+
+    return jsonify(trends)
+
+
 @app.route('/get_user_playlists')
 def get_user_playlists():
     access_token = session.get('access_token')
