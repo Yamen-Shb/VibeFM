@@ -66,9 +66,10 @@ def login():
     user_authentication.clear_cache()
     session.clear()
     session['uuid'] = os.urandom(24).hex()
+    session['oauth_state'] = secrets.token_urlsafe(32)
 
     # Redirect the user to the Spotify authentication URL
-    auth_url = user_authentication.get_auth_url()
+    auth_url = user_authentication.get_auth_url(session['oauth_state'])
     return redirect(auth_url)
 
 @app.route('/logout')
@@ -81,7 +82,17 @@ def logout():
 def callback():
     # Handle the redirect from Spotify after authentication
     code = request.args.get('code')
-    if not code:
+    expected_state = session.pop('oauth_state', None)
+    received_state = request.args.get('state')
+    if (
+        not code
+        or not expected_state
+        or not received_state
+        or not hmac.compare_digest(
+            expected_state.encode('utf-8'),
+            received_state.encode('utf-8')
+        )
+    ):
         return redirect('/')
     user_authentication.get_tokens(code)
     session.pop('access_token', None)

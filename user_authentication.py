@@ -34,8 +34,8 @@ def create_spotify_oauth():
     )
 
 # Function to get the Spotify authorization URL
-def get_auth_url():
-    return create_spotify_oauth().get_authorize_url()
+def get_auth_url(state):
+    return create_spotify_oauth().get_authorize_url(state=state)
 
 # Function to exchange the authorization code for an access token and refresh token
 def get_tokens(code):

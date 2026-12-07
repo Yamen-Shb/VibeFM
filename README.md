@@ -58,10 +58,11 @@ VibeFM/
 
 VibeFM uses the **OAuth 2.0 Authorization Code Flow**:
 
-1. The user clicks "Log in with Spotify" and is redirected to Spotify's authorization page.
-2. After granting permissions, Spotify redirects back with an authorization code.
-3. The server exchanges the code for an access token and refresh token.
-4. Tokens are stored in a per-session server-side Spotipy cache. The signed Flask session contains only the cache identifier and non-secret session data.
+1. The user clicks "Log in with Spotify" and is redirected to Spotify's authorization page with a random, session-bound state value.
+2. After granting permissions, Spotify redirects back with the authorization code and state value.
+3. The server validates the state before exchanging the authorization code.
+4. The server exchanges the code for an access token and refresh token.
+5. Tokens are stored in a per-session server-side Spotipy cache. The signed Flask session contains only the cache identifier and non-secret session data.
 
 Session-specific cache files (stored in `/tmp`) ensure that concurrent users don't share token state. Spotipy's OAuth manager refreshes expired access tokens using the cached refresh token.
 

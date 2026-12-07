@@ -97,18 +97,48 @@ class AppBehaviorTests(unittest.TestCase):
     def test_callback_keeps_oauth_tokens_out_of_session(self):
         with self.client.session_transaction() as user_session:
             user_session['uuid'] = 'test-session'
+            user_session['oauth_state'] = 'expected-state'
             user_session['access_token'] = 'old-access-token'
             user_session['refresh_token'] = 'old-refresh-token'
 
         with patch.object(user_authentication, 'get_tokens'):
             with patch.object(mainVibeFM, 'get_spotify_client', return_value=FakeSpotify()):
-                response = self.client.get('/callback?code=authorization-code')
+                response = self.client.get(
+                    '/callback?code=authorization-code&state=expected-state'
+                )
 
         self.assertEqual(response.status_code, 302)
         with self.client.session_transaction() as user_session:
             self.assertNotIn('access_token', user_session)
             self.assertNotIn('refresh_token', user_session)
             self.assertEqual(user_session['name'], 'Test User')
+
+    def test_callback_rejects_mismatched_oauth_state(self):
+        with self.client.session_transaction() as user_session:
+            user_session['uuid'] = 'test-session'
+            user_session['oauth_state'] = 'expected-state'
+
+        with patch.object(user_authentication, 'get_tokens') as get_tokens:
+            response = self.client.get(
+                '/callback?code=authorization-code&state=attacker-state'
+            )
+
+        self.assertEqual(response.status_code, 302)
+        get_tokens.assert_not_called()
+
+    def test_login_sends_random_oauth_state_to_provider(self):
+        with patch.object(
+            user_authentication,
+            'get_auth_url',
+            return_value='https://accounts.spotify.com/authorize',
+        ) as get_auth_url:
+            response = self.client.get('/login')
+
+        self.assertEqual(response.status_code, 302)
+        state = get_auth_url.call_args.args[0]
+        self.assertGreaterEqual(len(state), 32)
+        with self.client.session_transaction() as user_session:
+            self.assertEqual(user_session['oauth_state'], state)
 
     def test_legacy_cookie_tokens_are_removed(self):
         with self.client.session_transaction() as user_session:

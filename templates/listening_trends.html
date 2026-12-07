@@ -3,79 +3,162 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Listening Trends - VibeFM</title>
+    <meta name="theme-color" content="#11120f">
+    <title>Listening Report - VibeFM</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles/main_styles.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='styles/trends_styles.css') }}">
 </head>
-<body>
-    <header>
-        <a class="back-button" href="/app">Back to Dashboard</a>
-        <a class="logout-button" href="/logout">Logout</a>
+<body class="trends-page">
+    <header class="trends-nav">
+        <a class="trends-brand" href="/app" aria-label="VibeFM dashboard">
+            <span class="brand-mark" aria-hidden="true">v.</span>
+            <span>VibeFM</span>
+        </a>
+        <p class="nav-context">YOUR LISTENING REPORT</p>
+        <nav class="trends-nav-links" aria-label="Main navigation">
+            <a href="/app">Dashboard <span aria-hidden="true">↗</span></a>
+            <a href="/logout">Log out</a>
+        </nav>
     </header>
-    <main>
-        <section class="trends-hero">
-            <div>
-                <p class="trends-eyebrow">YOUR LISTENING, AT A GLANCE</p>
-                <h1>Listening Trends</h1>
-                <p class="trends-description">
-                    Explore how your favorites shift over time and what you have been playing lately.
-                    Charts refresh from Spotify when you visit; VibeFM does not store listening history.
+
+    <main class="trends-shell">
+        <section class="report-intro" aria-labelledby="report-title">
+            <div class="intro-copy">
+                <p class="report-overline">
+                    <span class="live-indicator" aria-hidden="true"></span>
+                    A LIVE SNAPSHOT FROM SPOTIFY
+                </p>
+                <h1 id="report-title">Your taste,<br><em>in motion.</em></h1>
+                <p class="intro-description">
+                    A closer look at the artists and tracks that keep finding their way back into your rotation.
                 </p>
             </div>
-            <span class="snapshot-badge"><span aria-hidden="true"></span>Live snapshot</span>
+            <div class="report-metrics" aria-label="Listening snapshot summary">
+                <div class="metric">
+                    <span>ARTISTS ACROSS WINDOWS</span>
+                    <strong id="artist-total">—</strong>
+                </div>
+                <div class="metric">
+                    <span>TRACKS ACROSS WINDOWS</span>
+                    <strong id="track-total">—</strong>
+                </div>
+                <div class="metric">
+                    <span>RECENT PLAYS RETURNED</span>
+                    <strong id="recent-total">—</strong>
+                </div>
+                <p class="metrics-note">Spotify refreshes these snapshots when you visit.</p>
+            </div>
         </section>
 
-        <p id="trends-loading" class="trends-message" role="status">Loading your listening data...</p>
-        <p id="trends-error" class="trends-message trends-error hidden" role="alert"></p>
+        <p id="trends-loading" class="trends-status" role="status">Gathering your listening snapshot…</p>
+        <div id="trends-error" class="trends-error hidden" role="alert">
+            <span id="trends-error-message"></span>
+            <button id="retry-trends" class="text-button" type="button">Try again</button>
+        </div>
 
-        <div id="trends-content" class="trends-grid hidden">
-            <section class="trend-panel">
-                <div class="trend-panel-heading">
-                    <span class="trend-kicker">ARTISTS</span>
-                    <h2>Rank movement</h2>
-                    <p>Higher-ranked artists have longer bars. Numbers show their exact Spotify rank.</p>
+        <div id="trends-content" class="trends-content hidden">
+            <section class="rank-section" aria-labelledby="rank-section-title">
+                <div class="section-heading">
+                    <div class="section-heading-copy">
+                        <span class="section-number">01</span>
+                        <div>
+                            <p class="section-kicker">THE RANKING ROOM</p>
+                            <h2 id="rank-section-title">The ones on repeat.</h2>
+                            <p class="section-description">Switch the lens. Select a favorite to see where it sits across time.</p>
+                        </div>
+                    </div>
+                    <button id="refresh-trends" class="refresh-button" type="button">
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M13.2 5.7A5.5 5.5 0 0 0 3.8 3.8L2.5 5M2.5 5V2.8M2.5 5h2.2M2.8 10.3a5.5 5.5 0 0 0 9.4 1.9l1.3-1.2m0 0v2.2m0-2.2h-2.2"/>
+                        </svg>
+                        <span>Refresh snapshot</span>
+                    </button>
                 </div>
-                <div class="range-legend" aria-label="Time range legend">
-                    <span data-range="short_term">4 weeks</span>
-                    <span data-range="medium_term">6 months</span>
-                    <span data-range="long_term">1 year</span>
+
+                <div class="explorer-toolbar">
+                    <div class="mode-switch" role="group" aria-label="Choose ranking type">
+                        <button class="mode-button active" type="button"
+                                aria-pressed="true" data-kind="artist_rankings">Artists</button>
+                        <button class="mode-button" type="button"
+                                aria-pressed="false" data-kind="track_rankings">Tracks</button>
+                    </div>
+                    <div class="range-switch" role="group" aria-label="Choose ranking time window">
+                        <span class="control-label">TIME WINDOW</span>
+                        <button class="range-button active" type="button" aria-pressed="true" data-range="short_term">4 weeks</button>
+                        <button class="range-button" type="button" aria-pressed="false" data-range="medium_term">6 months</button>
+                        <button class="range-button" type="button" aria-pressed="false" data-range="long_term">1 year</button>
+                    </div>
                 </div>
-                <div id="artist-rank-chart" class="rank-chart" role="list"></div>
+
+                <div class="explorer-board">
+                    <div class="rank-list-panel">
+                        <div class="chart-caption">
+                            <span id="rank-list-title">ARTISTS · LAST 4 WEEKS</span>
+                            <span id="rank-list-count">TOP 50</span>
+                        </div>
+                        <div id="rank-chart" class="rank-chart" role="group" aria-label="Spotify rankings"></div>
+                        <button id="rank-expand" class="text-button hidden" type="button">Show all 50</button>
+                    </div>
+
+                    <aside class="rank-detail" aria-live="polite">
+                        <p class="detail-kicker">FAVORITE IN FOCUS</p>
+                        <h3 id="detail-title">Select a favorite</h3>
+                        <p id="detail-subtitle" class="detail-subtitle">Its position across Spotify's listening windows.</p>
+                        <div class="detail-current">
+                            <span id="detail-current-label">4-week position</span>
+                            <strong id="detail-current-rank">—</strong>
+                        </div>
+                        <p id="detail-movement" class="detail-movement"></p>
+                        <div id="detail-comparison" class="detail-comparison"></div>
+                        <p class="detail-footnote">Spotify ranks are relative to your own top 50 in each window.</p>
+                    </aside>
+                </div>
             </section>
 
-            <section class="trend-panel">
-                <div class="trend-panel-heading">
-                    <span class="trend-kicker">TRACKS</span>
-                    <h2>What's staying in rotation?</h2>
-                    <p>Compare track positions. A dash means the track is outside that range's top 50.</p>
-                </div>
-                <div class="range-legend" aria-label="Time range legend">
-                    <span data-range="short_term">4 weeks</span>
-                    <span data-range="medium_term">6 months</span>
-                    <span data-range="long_term">1 year</span>
-                </div>
-                <div id="track-rank-chart" class="rank-chart" role="list"></div>
-            </section>
+            <div class="lower-grid">
+                <section class="activity-section" aria-labelledby="activity-title">
+                    <div class="section-heading compact-heading">
+                        <div class="section-heading-copy">
+                            <span class="section-number">02</span>
+                            <div>
+                                <p class="section-kicker">RECENT LISTENING</p>
+                                <h2 id="activity-title">A little lately.</h2>
+                            </div>
+                        </div>
+                        <span class="section-aside">UP TO 50 RECENT PLAYS</span>
+                    </div>
+                    <p class="section-description activity-description">
+                        Each bar is a day represented in Spotify's recent-play snapshot. Select one for the count.
+                    </p>
+                    <div id="recent-play-chart" class="activity-chart" role="group" aria-label="Recent plays by date"></div>
+                    <p id="recent-play-selection" class="activity-selection" aria-live="polite"></p>
+                </section>
 
-            <section class="trend-panel">
-                <div class="trend-panel-heading">
-                    <span class="trend-kicker">CONSISTENCY</span>
-                    <h2>Your top-track overlap</h2>
-                    <p>Distinct tracks appearing in one, two, or all three top-50 lists.</p>
-                </div>
-                <div id="track-overlap-chart" class="count-chart" role="list"></div>
-            </section>
+                <section class="stickiness-section" aria-labelledby="stickiness-title">
+                    <div class="section-heading compact-heading">
+                        <div class="section-heading-copy">
+                            <span class="section-number">03</span>
+                            <div>
+                                <p class="section-kicker">THE LONG STAY</p>
+                                <h2 id="stickiness-title">Tracks that stick.</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="section-description">
+                        How many top-50 lists each track appears in. Choose a group to explore it.
+                    </p>
+                    <div id="overlap-options" class="overlap-options" role="group" aria-label="Filter tracks by number of time windows"></div>
+                    <div id="overlap-track-list" class="overlap-track-list" aria-live="polite"></div>
+                </section>
+            </div>
 
-            <section class="trend-panel">
-                <div class="trend-panel-heading">
-                    <span class="trend-kicker">RECENT ACTIVITY</span>
-                    <h2>Plays by day</h2>
-                    <p id="recent-play-caption">Based on the recent plays Spotify returns for your account.</p>
-                </div>
-                <div id="recent-play-chart" class="count-chart" role="list"></div>
-            </section>
+            <footer class="report-footer">
+                <span>VIBEFM / LISTENING REPORT</span>
+                <span>Calculated live · No listening history is stored</span>
+            </footer>
         </div>
     </main>
+
     <script src="{{ url_for('static', filename='scripts/listening_trends.js') }}"></script>
 </body>
 </html>
